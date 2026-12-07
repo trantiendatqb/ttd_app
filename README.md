@@ -1,15 +1,14 @@
-# TTD Portal – ứng dụng Android
+# TTD Portal – ứng dụng Android (native)
 
-Ứng dụng mở trang `/m` của website TTD Portal, dùng chung CSDL, phiên đăng nhập và giao diện với bản web.
-Đồng bộ nền mỗi ~15 phút qua `m/api.php?a=sync` và báo khi có thư / tin nhắn / thông báo mới.
+Giao diện Android thật (không phải trang web): Trang chủ, Thư (đọc/soạn/trả lời/đính kèm), Chat (nhóm + riêng),
+Việc, Thông báo, Chấm công & xin nghỉ, Danh bạ, Hỗ trợ CNTT.
 
-## Lấy file APK (không cần cài gì trên máy tính)
-1. Tạo repo mới trên github.com, tải toàn bộ thư mục này lên (giữ nguyên `.github/`).
-2. Vào tab **Actions** → **Build APK** → chờ ~3–5 phút (tự chạy sau khi tải lên, hoặc bấm *Run workflow*).
-3. Mở lần chạy xong → mục **Artifacts** → tải `TTD-Portal-apk` → giải nén ra `TTD-Portal.apk`.
-4. Chép sang điện thoại, bấm cài (cho phép "Cài ứng dụng từ nguồn không xác định" nếu máy hỏi).
+Dữ liệu lấy từ `m/api.php` của website (JSON, dùng chung CSDL, phân quyền và phiên đăng nhập với bản web),
+nên không lộ mật khẩu MySQL trong APK. Khi mở app: đồng bộ mỗi 10 giây; chạy nền: ~15 phút/lần và báo thông báo mới.
 
-Hoặc dùng Android Studio: *File → Open* thư mục này → *Build → Build APK(s)*.
+## Lấy APK
+1. Tải toàn bộ thư mục này lên repo GitHub (ghi đè file cũ cùng tên, giữ nguyên `.github/`).
+2. Tab **Actions → Build APK** (tự chạy sau khi tải lên) → khi có dấu tích xanh, tải `TTD-Portal-apk` ở mục Artifacts.
+3. Giải nén ra `TTD-Portal.apk`, chép sang điện thoại và cài.
 
-## Dùng
-Lần đầu mở app nhập tên miền website (vd. `https://ten-mien.vn`, không cần `/m`), đăng nhập như bình thường.
+Lần đầu mở app: nhập địa chỉ website (không cần `/m`), tên đăng nhập và mật khẩu như trên web.

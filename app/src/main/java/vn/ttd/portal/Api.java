@@ -18,6 +18,10 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
 /** Máy khách HTTP gọi thẳng m/api.php (JSON) của TTD Portal. Cookie phiên lưu trong SharedPreferences "ttd". */
 final class Api {
     static class AuthException extends IOException {
@@ -83,7 +87,8 @@ final class Api {
     static class Res { int code; String body = ""; String url; }
 
     private static Res request(String method, String url, byte[] body, String contentType, String csrfHeader) throws IOException {
-        for (int hop = 0; hop < 6; hop++) {
+        boolean solved = false;
+        for (int hop = 0; hop < 8; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
@@ -128,10 +133,50 @@ final class Api {
                 r.body = bo.toString("UTF-8");
             }
             c.disconnect();
+            // Hosting miễn phí (unaux / InfinityFree) chặn client không chạy JavaScript bằng trang thử thách AES -> tự giải rồi gọi lại.
+            if (code == 200 && !solved && r.body.contains("slowAES") && solveChallenge(r.body)) {
+                solved = true;
+                continue;
+            }
             saveCookies();
             return r;
         }
         throw new IOException("Chuyển hướng quá nhiều lần.");
+    }
+
+    /** Giải trang thử thách "slowAES" của hosting miễn phí: cookie __test = AES-128-CBC giải mã (key a, iv b, dữ liệu c). */
+    private static boolean solveChallenge(String html) {
+        try {
+            Matcher m = Pattern.compile("toNumbers\\(\"([0-9a-fA-F]+)\"\\)").matcher(html);
+            byte[][] v = new byte[3][];
+            for (int i = 0; i < 3; i++) {
+                if (!m.find()) return false;
+                v[i] = hex(m.group(1));
+            }
+            Cipher ci = Cipher.getInstance("AES/CBC/NoPadding");
+            ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(v[0], "AES"), new IvParameterSpec(v[1]));
+            byte[] out = ci.doFinal(v[2]);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : out) sb.append(String.format("%02x", b & 0xff));
+            synchronized (Api.class) { cookies.put("__test", sb.toString()); }
+            saveCookies();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static byte[] hex(String s) {
+        byte[] b = new byte[s.length() / 2];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(s.substring(2 * i, 2 * i + 2), 16);
+        return b;
+    }
+
+    /** Rút gọn phần đầu của trang HTML lỗi để hiện cho người dùng biết server thực sự trả về gì. */
+    private static String snippet(String body) {
+        String t = body.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ").replaceAll("(?s)<[^>]+>", " ").replaceAll("\\s+", " ").trim();
+        if (t.isEmpty()) t = body.replaceAll("\\s+", " ").trim();
+        return t.length() > 140 ? t.substring(0, 140) + "…" : t;
     }
 
     private static synchronized void storeCookie(String sc) {
@@ -148,11 +193,14 @@ final class Api {
     private static JSONObject parse(Res r) throws IOException {
         if (r.code == 401) throw new AuthException("Phiên đăng nhập đã hết hạn.");
         JSONObject j;
+        String body = r.body;
+        int b0 = body.indexOf('{');
+        if (b0 > 0) body = body.substring(b0);          // bỏ BOM / cảnh báo PHP in trước JSON
         try {
-            j = new JSONObject(r.body.trim());
+            j = new JSONObject(body.trim());
         } catch (Exception e) {
             if (r.body.contains("login") || r.url.contains("login.php")) throw new AuthException("Phiên đăng nhập đã hết hạn.");
-            throw new IOException("Máy chủ trả về dữ liệu không hợp lệ (HTTP " + r.code + ").");
+            throw new IOException("Máy chủ trả về dữ liệu không hợp lệ (HTTP " + r.code + "): " + snippet(r.body));
         }
         if (!j.optBoolean("ok", false)) {
             String err = j.optString("error", "Có lỗi xảy ra.");
@@ -202,6 +250,15 @@ final class Api {
         cookies.clear();
         csrf = null;
         Res page = request("GET", base + "/auth/login.php", null, null, null);
+        // Gõ http:// nhưng site chuyển sang https:// -> dùng luôn địa chỉ https (nếu không, POST đăng nhập bị chuyển hướng thành GET và mất mật khẩu).
+        try {
+            URL fu = new URL(page.url), bu = new URL(base);
+            if (fu.getHost().equalsIgnoreCase(bu.getHost()) && !fu.getProtocol().equals(bu.getProtocol())) {
+                base = fu.getProtocol() + "://" + fu.getAuthority();
+                sp.edit().putString("base", base).apply();
+                page = request("GET", base + "/auth/login.php", null, null, null);
+            }
+        } catch (Exception ignored) { }
         Matcher m = Pattern.compile("name=\"csrf_token\"\\s+value=\"([^\"]*)\"").matcher(page.body);
         if (m.find()) {
             Map<String, String> f = new LinkedHashMap<>();

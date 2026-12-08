@@ -1,0 +1,3 @@
+-keepattributes *Annotation*
+-keep class com.google.gson.** { *; }
+-keep class vn.com.trantiendat.portal.data.model.** { *; }

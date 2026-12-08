@@ -183,26 +183,17 @@ final class MoreScreen extends Screen {
         lv.setAdapter(ad);
         lv.setDivider(new ColorDrawable(Ui.LINE));
         lv.setDividerHeight(1);
-        String[][] items = {
-                {"notice", "🔔  Thông báo", "Thông báo nội bộ, xác nhận đã đọc"},
-                {"att", "🕘  Chấm công & nghỉ phép", "Vào/ra ca, bảng công, xin nghỉ"},
-                {"dir", "📒  Danh bạ", "Tìm đồng nghiệp, gọi điện, gửi thư"},
-                {"it", "🛠  Hỗ trợ CNTT", "Gửi và theo dõi yêu cầu"},
-                {"server", "🌐  Máy chủ: " + Api.base, "Đổi tài khoản / máy chủ"},
-                {"logout", "⏻  Đăng xuất", ""},
-        };
-        for (String[] it : items) {
-            Row r = new Row(it[1], it[2]);
-            r.tag = it[0];
-            ad.rows.add(r);
-        }
         lv.setOnItemClickListener((p, v, pos, id) -> {
-            String k = String.valueOf(ad.rows.get(pos).tag);
+            Row r = ad.rows.get(pos);
+            if (r.tag == null) return;
+            String k = String.valueOf(r.tag);
+            if (k.startsWith("href:")) {
+                if (!Routes.go(m, r.title.replaceAll("^[^\\p{L}\\p{N}]+", ""), k.substring(5))) m.toast("Chức năng này chưa có trong app.");
+                return;
+            }
             switch (k) {
-                case "notice": m.push(new NoticesScreen(m), "Thông báo"); break;
-                case "att": m.push(new AttendanceScreen(m), "Chấm công"); break;
+                case "cal": m.push(new ModuleScreen(m, "cal", "home", null, null), "Lịch"); break;
                 case "dir": m.push(new DirectoryScreen(m), "Danh bạ"); break;
-                case "it": m.push(new ItScreen(m), "Hỗ trợ CNTT"); break;
                 case "server": new AlertDialog.Builder(m).setTitle("Đổi máy chủ / tài khoản").setMessage("Bạn sẽ được đăng xuất và nhập lại địa chỉ máy chủ.")
                         .setPositiveButton("Tiếp tục", (d, w) -> m.logout()).setNegativeButton("Hủy", null).show(); break;
                 case "logout": new AlertDialog.Builder(m).setTitle("Đăng xuất khỏi TTD Portal?")
@@ -211,6 +202,37 @@ final class MoreScreen extends Screen {
             }
         });
         return lv;
+    }
+
+    private Row header(String t) { Row r = new Row(t, ""); r.bold = true; return r; }
+
+    private Row item(String t, String tag) { Row r = new Row("   " + t, ""); r.tag = tag; return r; }
+
+    @Override void reload() {
+        // Menu lấy từ máy chủ: cùng mục, cùng phân quyền với thanh trượt của bản web; mọi mục mở màn hình native.
+        Ui.run(m, () -> Api.get("m/api.php?a=nav"), j -> {
+            ad.rows.clear();
+            ad.rows.add(header("TIỆN ÍCH"));
+            ad.rows.add(item("📅  Lịch", "cal"));
+            ad.rows.add(item("📒  Danh bạ", "dir"));
+            org.json.JSONArray secs = j.optJSONArray("sections");
+            for (int i = 0; secs != null && i < secs.length(); i++) {
+                JSONObject s = secs.optJSONObject(i);
+                if (s == null) continue;
+                ad.rows.add(header(Api.str(s, "title").toUpperCase()));
+                JSONArray its = s.optJSONArray("items");
+                for (int k = 0; its != null && k < its.length(); k++) {
+                    JSONObject it = its.optJSONObject(k);
+                    if (it == null) continue;
+                    ad.rows.add(item(Api.str(it, "label"), "href:" + Api.str(it, "href")));
+                }
+            }
+            ad.rows.add(header("TÀI KHOẢN"));
+            ad.rows.add(item("👤  Hồ sơ của tôi", "href:profile.php"));
+            ad.rows.add(item("🌐  Máy chủ: " + Api.base, "server"));
+            ad.rows.add(item("⏻  Đăng xuất", "logout"));
+            ad.notifyDataSetChanged();
+        });
     }
 }
 

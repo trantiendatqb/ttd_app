@@ -290,6 +290,37 @@ final class Api {
         saveCookies();
     }
 
+    /** Tải nhị phân (ảnh...) kèm phiên đăng nhập. path tương đối tới gốc website. */
+    static byte[] getBytes(String path) throws IOException {
+        String url = base + "/" + path;
+        for (int hop = 0; hop < 4; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", UA);
+            String ck = cookieHeader();
+            if (!ck.isEmpty()) c.setRequestProperty("Cookie", ck);
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null) break;
+                url = new URL(new URL(url), loc).toString();
+                continue;
+            }
+            if (code >= 400) { c.disconnect(); throw new IOException("HTTP " + code); }
+            try (InputStream is = c.getInputStream()) {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                return bo.toByteArray();
+            } finally { c.disconnect(); }
+        }
+        throw new IOException("Không tải được tệp.");
+    }
+
     static String str(JSONObject j, String k) {
         if (j == null || j.isNull(k)) return "";
         return j.optString(k, "");

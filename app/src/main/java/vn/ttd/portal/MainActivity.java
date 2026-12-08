@@ -78,8 +78,8 @@ public class MainActivity extends Activity {
         l.addView(Ui.tv(this, "Đăng nhập để đồng bộ thư, việc, chat, chấm công…", 14, Ui.MUTED, false));
         l.addView(Ui.space(this, 24));
 
-        final EditText server = field("Địa chỉ máy chủ (https://ten-mien.vn)", InputType.TYPE_TEXT_VARIATION_URI);
-        server.setText(Api.base.isEmpty() ? "https://" : Api.base);
+        final EditText server = field("Địa chỉ máy chủ", InputType.TYPE_TEXT_VARIATION_URI);
+        server.setText(Api.base.isEmpty() ? "http://ttdn.unaux.com" : Api.base);
         final EditText user = field("Tên đăng nhập / email", InputType.TYPE_CLASS_TEXT);
         user.setText(getSharedPreferences("ttd", MODE_PRIVATE).getString("user", ""));
         final EditText pass = field("Mật khẩu", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
